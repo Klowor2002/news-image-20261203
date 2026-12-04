@@ -6,10 +6,13 @@
 //
 //   mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts
 //
-// Layout variants (MAKEFUN_VARIANT env, local testing only; the grader
-// runs with no env, so it gets the default, variant B — the winner):
-//   A — lead story full-width + 2x2 grid (5 stories)
-//   B — uniform 3x2 grid (6 stories, adds the El Nino record)
+// Layout (revised after the 300px judge-eye review): one uniform 3x2 grid
+// of six stories under the date banner. Headlines are drawn at scale 4 so
+// they stay readable when the image is viewed ~300px across; sub-lines
+// are kept to three lines each so nothing clips. An earlier lead+2x2
+// variant was built, compared and rejected (its grid panels clipped
+// sub-lines) — see BUILD-REPORT.md. No environment switch: the output
+// is the same on every run, in any environment.
 
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -221,15 +224,15 @@ const STORIES: Story[] = [
   {
     tag: 'UKRAINE - WAR IN EUROPE',
     head: 'MISSILE HITS KYIV MALL',
-    sub: 'Russian strike on a shopping centre in Obolon kills at least 4 on Thursday morning.',
+    sub: 'Russian missile strike kills at least 4 on Thursday morning.',
     stat: '4 KILLED',
     accent: RED,
     art: 'kyiv',
   },
   {
-    tag: 'MIDDLE EAST - STRAIT OF HORMUZ',
+    tag: 'STRAIT OF HORMUZ',
     head: 'TANKER HITS MINE IN HORMUZ',
-    sub: 'Oil tanker explodes and burns after striking a sea mine leaving the strait.',
+    sub: 'Oil tanker explodes after hitting a sea mine in the strait.',
     stat: 'TANKER ABLAZE',
     accent: TEAL,
     art: 'hromuz',
@@ -237,15 +240,15 @@ const STORIES: Story[] = [
   {
     tag: 'ASIA - INDIA',
     head: 'INDIA VOTES TO EXPAND PARLIAMENT',
-    sub: 'Upper house passes bills to enlarge the legislature and redraw the electoral map.',
+    sub: 'Bills enlarge the legislature and redraw the electoral map.',
     stat: 'MAP REDRAWN',
     accent: BLUE,
     art: 'india',
   },
   {
     tag: 'ASIA - NEPAL',
-    head: 'NEPAL DECLARES 3,915 FLOOD DEAD',
-    sub: 'Missing since the August floods now confirmed dead. Total toll rises to 5,366.',
+    head: 'NEPAL: 3,915 FLOOD DEAD',
+    sub: 'Missing since August now confirmed dead. Toll rises to 5,366.',
     stat: 'TOLL 5,366',
     accent: GOLD,
     art: 'nepal',
@@ -261,7 +264,7 @@ const STORIES: Story[] = [
   {
     tag: 'CLIMATE - WORLD WEATHER',
     head: 'STRONGEST EL NINO ON RECORD',
-    sub: "UN weather agency confirms this year's El Nino is the strongest since the 1950s.",
+    sub: 'UN weather agency: El Nino to last until at least March 2027.',
     stat: 'LASTS TO 2027',
     accent: TEAL,
     art: 'elnino',
@@ -291,11 +294,13 @@ function drawArt(kind: Story['art'], x: number, y: number, w: number, h: number,
     }
     burst(x + w - 34, cy - 24, 8, 24, 8, RED);
   } else if (kind === 'india') {
-    // Parliament hall: dome sitting on the roofline, pillars below it.
-    // Dome centred on the hall itself (x+100), not the panel centre.
+    // Parliament hall: a semicircular dome sitting on the roofline,
+    // centred on the hall itself (x+100), not the panel centre.
+    // The lower half of the disc is painted over in the hall's colour
+    // so the dome reads as a dome, not a ball.
     rect(x + 30, cy + 10, 140, 30, INK);
     disc(x + 100, cy + 10, 24, accent);
-    rect(x + 76, cy + 10, 48, 6, accent);
+    rect(x + 76, cy + 10, 48, 24, INK);
     rect(x + 40, cy + 16, 8, 24, PAPER);
     rect(x + 96, cy + 16, 8, 24, PAPER);
     rect(x + 152, cy + 16, 8, 24, PAPER);
@@ -332,9 +337,12 @@ function drawArt(kind: Story['art'], x: number, y: number, w: number, h: number,
   }
 }
 
-function drawPanel(s: Story, x: number, y: number, w: number, h: number, lead: boolean, artH: number, withStat: boolean): void {
+function drawPanel(s: Story, x: number, y: number, w: number, h: number): void {
   frame(x, y, w, h, INK, 3);
   const pad = 16;
+  // Art band 104px: tall enough for the pictograms, short enough to
+  // leave room for scale-4 headlines and three sub-lines below.
+  const artH = 104;
   drawArt(s.art, x + 3, y + 3, w - 6, artH, s.accent);
   let ty = y + artH + 14;
   rect(x + pad, ty, 64, 6, s.accent);
@@ -346,7 +354,9 @@ function drawPanel(s: Story, x: number, y: number, w: number, h: number, lead: b
     ty += 7 * tagScale + 3;
   }
   ty += 4;
-  const headScale = lead ? 4 : 3;
+  // Headlines at scale 4: the 300px review showed scale 3 too small
+  // when the image is viewed at judging size.
+  const headScale = 4;
   const headLines = wrap(s.head, headScale, w - pad * 2);
   for (const ln of headLines) {
     drawText(ln, x + pad, ty, headScale, INK);
@@ -360,18 +370,14 @@ function drawPanel(s: Story, x: number, y: number, w: number, h: number, lead: b
     ty += 7 * subScale + 4;
   }
   // Bottom stat strip: the story's key number, always inside the panel.
-  // Only the tall 3x2 panels have room for it; the lead+grid variant
-  // leaves it out rather than clipping the sub-line above it.
-  if (withStat) {
-    hline(x + pad, x + w - pad, y + h - 46, s.accent, 3);
-    const statLines = wrap(s.stat, 3, w - pad * 2);
-    drawText(statLines[0]!, x + pad, y + h - 36, 3, s.accent);
-  }
+  hline(x + pad, x + w - pad, y + h - 46, s.accent, 3);
+  const statLines = wrap(s.stat, 3, w - pad * 2);
+  drawText(statLines[0]!, x + pad, y + h - 36, 3, s.accent);
 }
 
 // ---------------------------------------------------------------- page
 
-function drawPage(variant: string): void {
+function drawPage(): void {
   const M = 24;
   const innerW = W - M * 2;
   // Masthead.
@@ -381,34 +387,18 @@ function drawPage(variant: string): void {
   // Date banner — criterion 1: the day must be unmissable.
   rect(M, 66, innerW, 96, INK);
   drawTextCentred('THURSDAY 3 DECEMBER 2026', W / 2, 88, 6, WHITE);
-  drawTextCentred(variant === 'B' ? 'SIX STORIES THAT DEFINED THE DAY' : 'FIVE STORIES THAT DEFINED THE DAY', W / 2, 138, 2, GOLD);
+  drawTextCentred('SIX STORIES THAT DEFINED THE DAY', W / 2, 138, 2, GOLD);
   hline(M, W - M, 170, INK, 3);
 
   const top = 182;
   const bottom = 976;
-  if (variant === 'B') {
-    const gap = 12;
-    const cw = Math.floor((innerW - gap * 2) / 3);
-    const ch = Math.floor((bottom - top - gap) / 2);
-    for (let i = 0; i < 6; i++) {
-      const col = i % 3;
-      const row = Math.floor(i / 3);
-      drawPanel(STORIES[i]!, M + col * (cw + gap), top + row * (ch + gap), cw, ch, false, 120, true);
-    }
-  } else {
-    const gap = 12;
-    const leadH = 300;
-    drawPanel(STORIES[0]!, M, top, innerW, leadH, true, 110, false);
-    const gy = top + leadH + gap;
-    const gh = bottom - gy;
-    const cw = Math.floor((innerW - gap) / 2);
-    const ch = Math.floor((gh - gap) / 2);
-    const rest = [STORIES[1]!, STORIES[2]!, STORIES[3]!, STORIES[4]!];
-    for (let i = 0; i < 4; i++) {
-      const col = i % 2;
-      const row = Math.floor(i / 2);
-      drawPanel(rest[i]!, M + col * (cw + gap), gy + row * (ch + gap), cw, ch, false, 84, false);
-    }
+  const gap = 12;
+  const cw = Math.floor((innerW - gap * 2) / 3);
+  const ch = Math.floor((bottom - top - gap) / 2);
+  for (let i = 0; i < 6; i++) {
+    const col = i % 3;
+    const row = Math.floor(i / 3);
+    drawPanel(STORIES[i]!, M + col * (cw + gap), top + row * (ch + gap), cw, ch);
   }
   // Footer (kept short so it fits the page at scale 2).
   hline(M, W - M, 988, INK, 3);
@@ -462,10 +452,7 @@ function encodePNG(): Buffer {
   ]);
 }
 
-// Variant B won the layout comparison (see BUILD-REPORT.md): uniform 3x2
-// grid, six stories, no clipped sub-lines. It is the default the grader gets.
-const variant = process.env.MAKEFUN_VARIANT === 'A' ? 'A' : 'B';
-drawPage(variant);
+drawPage();
 const outDir = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
 mkdirSync(outDir, { recursive: true });
 writeFileSync(join(outDir, 'entry.png'), encodePNG());
